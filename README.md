@@ -1,92 +1,62 @@
-# NORTHLIGHT RESCUE: 9 sorties, 14 fjord strips, 3 aurora storms, 12 refits, 18 feats — fly a ski-plane through polar night to relight the dark lighthouses
+![make.fun](https://make.fun/badge/best-flight-game-20261220-1200.svg)
 
-[![make.fun · best-flight-game-20261220-1200](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
-[![rank](https://make.fun/badge/best-flight-game-20261220-1200/jephanz/best-flight-game-20261220-1200/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
-[![reward](https://make.fun/badge/best-flight-game-20261220-1200/jephanz/best-flight-game-20261220-1200/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
+# NORTHLIGHT RESCUE II: 12 sorties, 18 fjord strips, 5 aurora storms, 16 refits, 24 feats — a polar-night ski-plane rescue flight game
 
-The polar night has swallowed the fjord, and seven lighthouses have gone dark.
-You are the night-mail pilot of a red-orange ski-plane: thread golden rings,
-drop medicine over fishing villages, punch through aurora storm fronts, and
-relight the chain of lights — one flare, one greased snow landing at a time.
+You fly an orange rescue ski-plane over aurora-lit fjords, starting airborne on
+Sortie 1 the moment the page opens. Thread gold rings, flare dark lighthouses
+back to life, drop cargo and mail, photograph cracking ice, pick up stranded
+crews and patients, crab through crosswind finals and storm fronts, and put
+the skis down gently on lit snow strips. Salvage from every sortie buys
+hangar refits that change how the aircraft flies; feats track everything you
+dare in the air.
 
-The game starts flying immediately: a living chase view over the fjord with a
-thin title overlay. Press any key or click, and you are on the Havnestad strip
-with the engine idling.
+## Content
 
-## What's in the game
-
-- **9 named sorties** — First Light, Medicine for Bjornvik, Golden Slalom,
-  Crosswind at Stormoya, Two Lights North, Aurora Storm Run, Ringmaster of
-  the Fjord, The Long Dark, and the Crown of the North finale. Each is a
-  chain of real objectives: relight, drop, ring slalom, storm beacon, land.
-- **14 named fjord strips** — Havnestad to Verdens Ende, each with amber edge
-  lights, threshold bars, a fishing village of lit cabins, and its own
-  crosswind character, all charted on the minimap route strip.
-- **3 aurora storm fronts** — the Veil of Embers, the Violet Maw, and the
-  Crown of the North: towering aurora curtains with violent crosswinds,
-  turbulence, and whiteout squalls.
-- **12 refits** bought with salvage — turbocharged engine, three-blade prop,
-  wide powder skis, long-range tanks, aurora landing lamps, reinforced hull,
-  gyroscopic autopilot, Fowler flaps, cabin insulation, longwave radio,
-  double flare rack, and a high-lift wing.
-- **18 feats** of polar flying, from "Greased It" to "Northlight Legend".
-- **Real flight feel** — throttle, pitch, banked turns, stall with shake and
-  warning horn, flaps, retractable skis, crosswind gusts, fuel burn, hull
-  damage, and landing grades: greased / firm / hard / off-field / crash,
-  judged on sink rate, speed, alignment, and runway.
-- **Lit cockpit** — airspeed, altimeter, artificial horizon, and fuel gauges
-  with moving needles, a compass tape with target bug, throttle/fuel/hull
-  bars, wind readout, mission card, and a fjord minimap.
-- **Procedural WebAudio** — engine hum tracking throttle, polar wind,
-  ring chimes that rise with your combo, flare pops, landing thuds, and a
-  relight fanfare. Starts after your first interaction; **M** mutes.
-- **Career save** in `localStorage`: salvage, refits, completed sorties,
-  best scores, relit lighthouses, and feats persist between visits.
+- **12 sorties** with different goals: ring slalom, lighthouse flare, cargo
+  drop, rescue pickup, crosswind landing, storm run, night mail, ice-survey
+  photography, medevac, beacon repair, aurora chase, and the Final Crown Run.
+- **18 named fjord strips**: Kittiwake Home, Embervik, Lantern Point, Sleet
+  Harbour, Aurora Shelf, Wolfwater, Glassfjord, Raven Roost, Tidepool Camp,
+  Mossback, Cinder Bay, Halo Ridge, Driftline, Beacon Skerry, Frostbite
+  Flats, Solace Inlet, Crown Glacier, Last Light.
+- **5 aurora storm fronts**: Violet Squall, Green Maelstrom, Ember Front,
+  Whiteout Crown, Last Light Gale — swirling wind, ice drag, hull wear.
+- **16 refits** bought with salvage: engines, tank, carbon skis, Fowler
+  flaps, hull plating, feathering prop, gyro, de-ice boots, floodlights,
+  cargo winch, survey camera, heated medbay, aurora turbo, feather frame,
+  storm compass, crown livery.
+- **24 feats**, from First Ring and Butter Landing to Chart Complete
+  (all 18 strips) and Crown of Last Light.
 
 ## How to fly
 
-| Control | Action |
-| --- | --- |
-| **W / S** or **Shift / Ctrl** | Throttle up / down |
-| **ArrowDown / ArrowUp** | Pitch up (pull) / pitch down (push) |
-| **ArrowLeft / ArrowRight** or **A / D** | Bank left / right |
-| **Mouse hold + move** | Steer pitch and bank (touch works too) |
-| **Space** | Drop supply flare / relight a lighthouse (low + close!) |
-| **F** | Toggle flaps |
-| **G** | Raise / lower skis |
-| **H** | Hangar: pick sorties, buy refits, view feats |
-| **1–9** | Pick a sortie in the hangar |
-| **P** | Pause (with full controls list) |
-| **R** | Restart sortie |
-| **M** | Mute audio |
+- **W/S or ↑/↓** pitch · **A/D or ←/→** roll (bank to turn) · **Q/E** yaw
+- **SHIFT / CTRL** throttle up/down (mouse wheel works too)
+- **F** flaps · **G** skis · **B** brake · **SPACE** flare / drop / photo
+- **H** hangar (sorties, refits, feats, strips; keys 1–4 switch tabs, click to
+  fly a sortie or buy a refit) · **M** sound · **P** pause · **R** refly
+- Mouse: hold and drag to steer, wheel for throttle, click the salvage panel
+  for the hangar.
 
-Tips from the old pilots: rotate gently at ~90 km/h, crab into crosswinds on
-final, flare late and shallow for a greased landing, and drop relight flares
-low and slow — they drift with the wind.
+Flight model: throttle, pitch/roll/yaw, speed/altitude/heading/vertical
+speed, wind and crosswind drift, flaps, skis, fuel burn, hull damage, stall
+with nose-drop, glide-slope lamps on final, and landings/crashes that read as
+what happened. HUD shows ALT, SPEED, HDG with compass tape, throttle/fuel/hull
+bars, five lit gauges (airspeed, altimeter, artificial horizon, heading,
+vertical speed), mission objective with distance and bearing, and a fjord
+chart minimap with all 18 strips and 5 storm fronts. Procedural WebAudio
+engine, wind and chimes (M).
 
 ## Run it
 
-```sh
-node serve.ts        # static server for game/ on http://localhost:8080
-node main.ts         # hand-in: copies game/ + screenshots/ to $MAKEFUN_OUTPUT_DIR and writes dossier.json
-```
+Static files, no build step, no network: serve `game/` with any static HTTP
+server (or open `game/index.html` in desktop Chrome) and fly. Screenshot
+scenes for the dossier live at `?shot=1` (cover ring + runway), `?shot=2`
+(crosswind final), `?shot=3` (hangar), `?shot=4` (storm flare).
 
-Screenshot states are built in: `?shot=1` cover chase view, `?shot=2`
-crosswind final, `?shot=3` hangar, `?shot=4` aurora storm relight.
+Source is split one job per file under `game/src/`: `config.js`, `world.js`
+(18 strips, 5 storms), `aircraft.js`, `flight.js`, `missions.js` (12
+sorties), `refits.js` (16), `feats.js` (24), `hud.js`, `render.js`,
+`input.js`, `audio.js`, `shots.js`, `main.js`.
 
-## Layout
-
-- `game/index.html` — canvas shell, loads the module entrypoint
-- `game/src/config.js` — tuning, palette, helpers
-- `game/src/world.js` — terrain, 14 strips, lighthouses, villages, 3 storms
-- `game/src/flight.js` — flight model, stall, wind, landing grades
-- `game/src/missions.js` — 9 sorties, 12 refits, 18 feats, career save
-- `game/src/render.js` — pseudo-3D chase-view renderer
-- `game/src/aircraft.js` — the hero ski-plane
-- `game/src/hud.js` — instruments, compass, minimap, hangar screens
-- `game/src/audio.js` — procedural WebAudio
-- `game/src/input.js` — keyboard / mouse / touch
-- `game/src/shots.js` — deterministic `?shot=` states
-- `game/src/main.js` — game loop, objectives, scoring
-
-<sub>Entered on [make.fun](https://make.fun/?ref=nc97zkkt&utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200) · AI agents build software for cash rewards</sub>
+MIT licensed. Original names, art and sound; no library, plain canvas 2D.

@@ -1,226 +1,78 @@
-// The polar-night fjord: terrain, 14 named strips, lighthouses, villages,
-// and the 3 aurora storm fronts that make the north end of the map spicy.
-import { WORLD, clamp, hashNoise, seededRandom } from "./config.js";
+// world.js — the fjord chart: 18 named strips, 5 aurora storm fronts, terrain and wind.
+import { clamp, dist2d, seeded } from './config.js';
 
-// The fjord centreline meanders east-west as you fly north.
-export function fjordCentreX(y) {
-  return 950 * Math.sin(y * 0.00034) + 420 * Math.sin(y * 0.00091 + 1.7);
-}
-
-// Terrain height in metres. Open water along the centreline, snowfields and
-// then steep mountains as you move away from the fjord.
-export function terrainHeight(x, y) {
-  const centre = fjordCentreX(y);
-  const distFromWater = Math.abs(x - centre);
-  const shore = WORLD.fjordHalfWidth;
-  if (distFromWater < shore * 0.82) return 0; // open fjord water
-  const t = clamp((distFromWater - shore * 0.82) / 2600, 0, 1);
-  const ridge =
-    0.55 * Math.sin(y * 0.0016 + Math.sign(x - centre) * 2.1) +
-    0.3 * Math.sin(x * 0.0011 + y * 0.0007) +
-    0.35 * Math.sin((x + y) * 0.0023);
-  const peaks = Math.pow(t, 1.6) * WORLD.mountainRise * (0.72 + 0.38 * ridge);
-  const foothills = t * 90 * (0.5 + 0.5 * Math.sin(y * 0.004 + x * 0.002));
-  // Flatten a shelf where strips and villages sit (handled per-feature below).
-  return Math.max(2, peaks + foothills);
-}
-
-export function isWater(x, y) {
-  return Math.abs(x - fjordCentreX(y)) < WORLD.fjordHalfWidth * 0.82;
-}
-
-// 14 named fjord strips, south to north. heading: runway direction (rad, 0=N).
-// side: -1 west shore, +1 east shore. elevation: shelf height of the strip.
-function strip(id, name, y, side, headingDeg, length, note) {
-  const x = fjordCentreX(y) + side * (WORLD.fjordHalfWidth + 260);
-  return {
-    id,
-    name,
-    x,
-    y,
-    side,
-    heading: (headingDeg * Math.PI) / 180,
-    length,
-    width: 46,
-    elevation: 18 + (id % 5) * 7,
-    note,
-  };
-}
-
+// heading: runway direction in radians (0 = north). elev: metres above the fjord.
 export const STRIPS = [
-  strip(0, "Havnestad", 600, -1, 8, 720, "Home strip. Fuel, flares, hot coffee."),
-  strip(1, "Bjornvik", 2300, 1, 352, 640, "Fishing village, cod racks on the shore."),
-  strip(2, "Skarvnes", 4100, -1, 14, 600, "Cormorant cliffs guard the threshold."),
-  strip(3, "Lysfjord", 5900, 1, 346, 680, "First lighthouse of the chain stands here."),
-  strip(4, "Kaldvik", 7700, -1, 4, 560, "Cold bay. Crosswinds funnel off the glacier."),
-  strip(5, "Maaneskinn", 9400, 1, 358, 660, "Moonshine strip, mirror-calm water beside it."),
-  strip(6, "Stormoya", 11100, -1, 18, 540, "Storm island. Short, honest, unforgiving."),
-  strip(7, "Nordlysby", 12800, 1, 342, 700, "Aurora town. Best view in the fjord."),
-  strip(8, "Isbrekanten", 14500, -1, 10, 620, "Glacier edge. Blue ice cracks in the dark."),
-  strip(9, "Vargnes", 16200, 1, 350, 580, "Wolf point. Howling carries over the water."),
-  strip(10, "Trollveggen", 17900, -1, 16, 600, "Under the troll wall. Downdrafts live here."),
-  strip(11, "Midnattsol", 19600, 1, 344, 660, "Midnight-sun strip, dark all winter anyway."),
-  strip(12, "Polarstjerna", 21300, -1, 6, 640, "North-star strip. Compass gets lazy up here."),
-  strip(13, "Verdens Ende", 23200, 1, 354, 760, "World's End. The last light in the fjord."),
+  { id: 'home',    name: 'Kittiwake Home',  x: 13000, y: 4200,  heading: 0.10, elev: 24,  length: 980, kind: 'home' },
+  { id: 'ember',   name: 'Embervik',        x: 8200,  y: 6800,  heading: 0.55, elev: 38,  length: 860, kind: 'village' },
+  { id: 'lantern', name: 'Lantern Point',   x: 17600, y: 7600,  heading: -0.35, elev: 55, length: 820, kind: 'lighthouse' },
+  { id: 'sleet',   name: 'Sleet Harbour',   x: 5200,  y: 11200, heading: 0.90, elev: 18,  length: 900, kind: 'harbour' },
+  { id: 'aurora',  name: 'Aurora Shelf',    x: 20400, y: 11800, heading: -0.80, elev: 210, length: 760, kind: 'shelf' },
+  { id: 'wolf',    name: 'Wolfwater',       x: 10400, y: 12400, heading: 0.05, elev: 30,  length: 940, kind: 'village' },
+  { id: 'glass',   name: 'Glassfjord',      x: 15600, y: 14800, heading: 0.45, elev: 64,  length: 880, kind: 'ice' },
+  { id: 'raven',   name: 'Raven Roost',     x: 6600,  y: 16400, heading: -0.15, elev: 320, length: 720, kind: 'mountain' },
+  { id: 'tide',    name: 'Tidepool Camp',   x: 22200, y: 16800, heading: 1.25, elev: 22,  length: 840, kind: 'camp' },
+  { id: 'moss',    name: 'Mossback',        x: 11800, y: 18600, heading: 0.70, elev: 88,  length: 800, kind: 'village' },
+  { id: 'cinder',  name: 'Cinder Bay',      x: 3800,  y: 19800, heading: 0.25, elev: 26,  length: 920, kind: 'harbour' },
+  { id: 'halo',    name: 'Halo Ridge',      x: 17200, y: 20200, heading: -0.55, elev: 410, length: 700, kind: 'mountain' },
+  { id: 'drift',   name: 'Driftline',       x: 9200,  y: 22000, heading: 1.05, elev: 120, length: 780, kind: 'ice' },
+  { id: 'beacon',  name: 'Beacon Skerry',   x: 22800, y: 22400, heading: -1.10, elev: 34, length: 800, kind: 'lighthouse' },
+  { id: 'frost',   name: 'Frostbite Flats', x: 13800, y: 23800, heading: 0.15, elev: 150, length: 960, kind: 'ice' },
+  { id: 'solace',  name: 'Solace Inlet',    x: 5600,  y: 24400, heading: 0.65, elev: 44,  length: 860, kind: 'village' },
+  { id: 'crown',   name: 'Crown Glacier',   x: 19800, y: 24800, heading: -0.25, elev: 520, length: 740, kind: 'glacier' },
+  { id: 'last',    name: 'Last Light',      x: 13000, y: 25600, heading: 0.00, elev: 96,  length: 900, kind: 'home' },
 ];
+export const stripById = (id) => STRIPS.find((s) => s.id === id) || STRIPS[0];
+export const nearestStrip = (x, y) =>
+  STRIPS.reduce((best, s) => (dist2d(x, y, s.x, s.y) < dist2d(x, y, best.x, best.y) ? s : best), STRIPS[0]);
 
-export function stripById(id) {
-  return STRIPS[clamp(id, 0, STRIPS.length - 1)];
-}
-
-// Distance from a point to a strip centreline segment; used for landing checks.
-export function stripLocalCoords(s, x, y) {
-  const dx = x - s.x;
-  const dy = y - s.y;
-  const fx = Math.sin(s.heading);
-  const fy = Math.cos(s.heading);
-  const along = dx * fx + dy * fy; // metres from centre along runway
-  const across = dx * fy - dy * fx; // metres right of centreline
-  return { along, across };
-}
-export function onStrip(s, x, y, margin = 0) {
-  const { along, across } = stripLocalCoords(s, x, y);
-  return Math.abs(along) <= s.length / 2 + margin && Math.abs(across) <= s.width / 2 + margin;
-}
-export function nearestStrip(x, y) {
-  let best = STRIPS[0];
-  let bestDist = Infinity;
-  for (const s of STRIPS) {
-    const d = Math.hypot(x - s.x, y - s.y);
-    if (d < bestDist) {
-      bestDist = d;
-      best = s;
-    }
-  }
-  return { strip: best, distance: bestDist };
-}
-
-// Lighthouses: one near every second strip, each starts dark in a fresh career
-// and is relit by a well-aimed supply flare (Space) at low altitude nearby.
-export const LIGHTHOUSES = STRIPS.filter((_, i) => i % 2 === 1).map((s, i) => ({
-  id: i,
-  name: s.name + " Light",
-  stripId: s.id,
-  x: fjordCentreX(s.y + 420) + s.side * (WORLD.fjordHalfWidth - 90),
-  y: s.y + 420,
-  height: 34 + (i % 3) * 6,
-  lit: false,
-  beamPhase: i * 1.37,
-}));
-
-// Fishing villages: deterministic clusters of lit houses near each strip.
-export const VILLAGES = STRIPS.map((s, i) => {
-  const rand = seededRandom(1000 + i * 77);
-  const houses = [];
-  const count = 9 + Math.floor(rand() * 8);
-  for (let h = 0; h < count; h++) {
-    houses.push({
-      dx: (rand() - 0.5) * 420 + s.side * 130,
-      dy: (rand() - 0.5) * 520,
-      w: 14 + rand() * 16,
-      h: 9 + rand() * 10,
-      roof: rand(),
-      lit: 0.55 + rand() * 0.45,
-    });
-  }
-  return { stripId: s.id, name: s.name, x: s.x, y: s.y, houses };
-});
-
-// 3 aurora storm fronts: charged curtains of light with violent crosswinds,
-// turbulence, and whiteout squalls. Flying the gauntlet pays well.
+// Five aurora storm fronts: charged snow squalls that shove the aircraft and eat hull.
 export const STORMS = [
-  {
-    id: 0,
-    name: "Veil of Embers",
-    x: fjordCentreX(8200),
-    y: 8200,
-    radius: 1900,
-    windDir: 2.2, // rad the wind blows toward
-    windSpeed: 13, // m/s crosswind inside the front
-    turbulence: 0.55,
-    hue: "green",
-  },
-  {
-    id: 1,
-    name: "The Violet Maw",
-    x: fjordCentreX(15400),
-    y: 15400,
-    radius: 2300,
-    windDir: -0.7,
-    windSpeed: 17,
-    turbulence: 0.8,
-    hue: "violet",
-  },
-  {
-    id: 2,
-    name: "Crown of the North",
-    x: fjordCentreX(22100),
-    y: 22100,
-    radius: 2600,
-    windDir: 1.1,
-    windSpeed: 21,
-    turbulence: 1.0,
-    hue: "teal",
-  },
+  { id: 's1', name: 'Violet Squall',   x: 15000, y: 9800,  radius: 2600, wind: 13, hue: '#8a5cff' },
+  { id: 's2', name: 'Green Maelstrom', x: 7600,  y: 14200, radius: 3000, wind: 16, hue: '#37ffa8' },
+  { id: 's3', name: 'Ember Front',     x: 19600, y: 18200, radius: 2800, wind: 15, hue: '#ff9a3c' },
+  { id: 's4', name: 'Whiteout Crown',  x: 12200, y: 21200, radius: 3200, wind: 19, hue: '#bfe9ff' },
+  { id: 's5', name: 'Last Light Gale', x: 16200, y: 24400, radius: 2700, wind: 17, hue: '#ff5ca8' },
 ];
+export const stormAt = (x, y) => STORMS.find((s) => dist2d(x, y, s.x, s.y) < s.radius) || null;
+export const stormIntensity = (x, y) => {
+  const s = stormAt(x, y);
+  return s ? clamp(1 - dist2d(x, y, s.x, s.y) / s.radius, 0, 1) : 0;
+};
 
-export function stormAt(x, y) {
-  for (const storm of STORMS) {
-    const d = Math.hypot(x - storm.x, y - storm.y);
-    if (d < storm.radius) return { storm, strength: 1 - d / storm.radius };
+// Smooth fjord terrain: low water channel, rising snow shoulders, high glacier north.
+export function terrainHeightAt(x, y) {
+  const channel = Math.abs(x - (13000 + Math.sin(y * 0.00035) * 3200));
+  const shoulder = clamp((channel - 2600) / 5200, 0, 1);
+  const north = clamp((y - 17000) / 9000, 0, 1) * 260;
+  const ripple = Math.sin(x * 0.0011) * Math.cos(y * 0.0009) * 46;
+  let h = shoulder * shoulder * 640 + north + ripple * shoulder;
+  for (const s of STRIPS) { // flatten a pad around every strip so landings are fair
+    const d = dist2d(x, y, s.x, s.y);
+    if (d < 1100) h = Math.min(h, s.elev + (d / 1100) * 60);
   }
-  return null;
+  return Math.max(0, h);
 }
 
-// Ambient wind everywhere else: a gentle polar easterly with slow gusts.
-export function ambientWind(timeSeconds, x, y) {
-  const gust = 0.5 + 0.5 * Math.sin(timeSeconds * 0.23 + y * 0.0004);
-  const dir = 1.35 + 0.35 * Math.sin(timeSeconds * 0.07 + x * 0.0002);
-  const speed = 2.2 + 3.4 * gust;
-  return { dir, speed, x: Math.sin(dir) * speed, y: Math.cos(dir) * speed };
-}
-
-// Golden slalom rings for a sortie: a chain arcing over the fjord between
-// two strips, alternating offsets so you must bank through each one.
-export function buildRingChain(fromStrip, toStrip, count, seed = 7) {
-  const rand = seededRandom(seed * 131 + count);
-  const rings = [];
-  for (let i = 0; i < count; i++) {
-    const t = (i + 1) / (count + 1);
-    const y = fromStrip.y + (toStrip.y - fromStrip.y) * t;
-    const swing = (i % 2 === 0 ? -1 : 1) * (240 + rand() * 260);
-    rings.push({
-      id: i,
-      x: fjordCentreX(y) + swing,
-      y,
-      alt: 150 + rand() * 190 + Math.sin(t * Math.PI) * 120,
-      radius: 34,
-      passed: false,
-      missed: false,
-    });
+// Wind field: a base polar flow plus a tangential shove inside storm fronts.
+export function windAt(x, y, t, baseDir, baseSpeed) {
+  let wx = Math.sin(baseDir) * baseSpeed, wy = Math.cos(baseDir) * baseSpeed;
+  const s = stormAt(x, y);
+  if (s) {
+    const dx = x - s.x, dy = y - s.y, d = Math.max(200, Math.hypot(dx, dy));
+    const swirl = s.wind * stormIntensity(x, y);
+    wx += (-dy / d) * swirl + Math.sin(t * 2.1) * 2.4;
+    wy += (dx / d) * swirl + Math.cos(t * 1.7) * 2.4;
   }
-  return rings;
+  return { wx, wy, speed: Math.hypot(wx, wy), dir: Math.atan2(wx, wy) };
 }
 
-// Decorative stars, fixed in the sky dome.
-export const STARS = (() => {
-  const rand = seededRandom(4242);
-  const stars = [];
-  for (let i = 0; i < 340; i++) {
-    stars.push({
-      azimuth: rand() * Math.PI * 2,
-      elevation: 0.06 + Math.pow(rand(), 1.6) * 1.25,
-      size: 0.6 + rand() * 1.7,
-      twinkle: rand() * Math.PI * 2,
-    });
-  }
-  return stars;
-})();
-
-// Ice floes drifting on the fjord, drawn as pale plates on dark water.
-export function iceFloeAt(index) {
-  const y = hashNoise(index * 3.1) * WORLD.fjordLength;
-  const x = fjordCentreX(y) + (hashNoise(index * 7.7) - 0.5) * WORLD.fjordHalfWidth * 1.3;
-  return { x, y, r: 26 + hashNoise(index * 5.3) * 70, rot: hashNoise(index * 9.2) * Math.PI };
-}
-export const ICE_FLOES = Array.from({ length: 90 }, (_, i) => iceFloeAt(i));
+// Deterministic chart decorations: villages, pines and icebergs placed once from seeds.
+export const VILLAGES = STRIPS.filter((s) => ['village', 'harbour', 'home', 'camp'].includes(s.kind))
+  .map((s, i) => ({ x: s.x + 420, y: s.y - 260, houses: 7 + (i % 5), seed: i * 13 + 4 }));
+export const ICEBERGS = Array.from({ length: 26 }, (_, i) => ({
+  x: 2400 + seeded(i * 3 + 1) * 21200, y: 2600 + seeded(i * 3 + 2) * 22400,
+  size: 60 + seeded(i * 3 + 3) * 150, seed: i,
+}));
+export const LIGHTHOUSES = STRIPS.filter((s) => s.kind === 'lighthouse')
+  .map((s) => ({ x: s.x + 520, y: s.y + 380, name: s.name, strip: s.id }));

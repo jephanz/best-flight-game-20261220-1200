@@ -1,272 +1,63 @@
-// 9 named sorties, 12 refits bought with salvage, 18 feats of polar flying.
-// A sortie is a chain of objective steps; each step names what to do and where.
-import { STRIPS, LIGHTHOUSES, STORMS, buildRingChain } from "./world.js";
+// missions.js — 12 sorties with different goals over the 18-strip fjord chart.
+import { bearingTo, dist2d } from './config.js';
+import { stripById, STORMS } from './world.js';
 
-// Step kinds: relight (flare a lighthouse), drop (flare over a village),
-// rings (thread a golden chain), land (touch down at a strip),
-// beacon (reach a point, storms optional), home (land back at Havnestad).
+// kind drives the objective chain and the SPACE action:
+// rings | flare | drop | pickup | landing | storm | mail | photo | medevac | repair | chase | crown
 export const SORTIES = [
-  {
-    id: 0,
-    name: "First Light",
-    brief: "Relight Lysfjord Light, then land at Lysfjord strip.",
-    startStrip: 0,
-    parSeconds: 300,
-    reward: 120,
-    steps: [
-      { kind: "relight", lighthouse: 1, label: "Relight Lysfjord Light (Space, low + close)" },
-      { kind: "land", strip: 3, label: "Land at Lysfjord" },
-    ],
-  },
-  {
-    id: 1,
-    name: "Medicine for Bjornvik",
-    brief: "Drop a medicine flare over Bjornvik village, then come home.",
-    startStrip: 0,
-    parSeconds: 240,
-    reward: 100,
-    steps: [
-      { kind: "drop", strip: 1, label: "Drop medicine over Bjornvik (Space)" },
-      { kind: "home", label: "Land back at Havnestad" },
-    ],
-  },
-  {
-    id: 2,
-    name: "Golden Slalom",
-    brief: "Thread 7 golden rings up the fjord to Kaldvik and land.",
-    startStrip: 2,
-    parSeconds: 320,
-    reward: 160,
-    ringCount: 7,
-    ringFrom: 2,
-    ringTo: 4,
-    steps: [
-      { kind: "rings", label: "Thread the golden rings" },
-      { kind: "land", strip: 4, label: "Land at Kaldvik" },
-    ],
-  },
-  {
-    id: 3,
-    name: "Crosswind at Stormoya",
-    brief: "The Veil of Embers is blowing. Land at Stormoya in the crosswind.",
-    startStrip: 5,
-    parSeconds: 300,
-    reward: 190,
-    steps: [
-      { kind: "beacon", x: STORMS[0].x, y: STORMS[0].y, label: "Punch through the Veil of Embers" },
-      { kind: "land", strip: 6, label: "Land at Stormoya (mind the crosswind)" },
-    ],
-  },
-  {
-    id: 4,
-    name: "Two Lights North",
-    brief: "Relight Nordlysby Light and Vargnes Light in one flight.",
-    startStrip: 7,
-    parSeconds: 420,
-    reward: 240,
-    steps: [
-      { kind: "relight", lighthouse: 3, label: "Relight Nordlysby Light (Space)" },
-      { kind: "relight", lighthouse: 4, label: "Relight Vargnes Light (Space)" },
-      { kind: "land", strip: 9, label: "Land at Vargnes" },
-    ],
-  },
-  {
-    id: 5,
-    name: "Aurora Storm Run",
-    brief: "Ride the Violet Maw from Isbrekanten to Trollveggen. Hold on.",
-    startStrip: 8,
-    parSeconds: 360,
-    reward: 280,
-    steps: [
-      { kind: "beacon", x: STORMS[1].x, y: STORMS[1].y, label: "Enter the Violet Maw" },
-      { kind: "drop", strip: 9, label: "Drop supplies over Vargnes (Space)" },
-      { kind: "land", strip: 10, label: "Land at Trollveggen" },
-    ],
-  },
-  {
-    id: 6,
-    name: "Ringmaster of the Fjord",
-    brief: "10 rings, no shortcuts, from Maaneskinn to Isbrekanten.",
-    startStrip: 5,
-    parSeconds: 420,
-    reward: 320,
-    ringCount: 10,
-    ringFrom: 5,
-    ringTo: 8,
-    steps: [
-      { kind: "rings", label: "Thread all 10 golden rings" },
-      { kind: "land", strip: 8, label: "Land at Isbrekanten" },
-    ],
-  },
-  {
-    id: 7,
-    name: "The Long Dark",
-    brief: "Relight Polarstjerna Light, drop at Midnattsol, land World's End.",
-    startStrip: 11,
-    parSeconds: 540,
-    reward: 380,
-    steps: [
-      { kind: "relight", lighthouse: 5, label: "Relight Polarstjerna Light (Space)" },
-      { kind: "drop", strip: 11, label: "Drop mail over Midnattsol (Space)" },
-      { kind: "land", strip: 13, label: "Land at Verdens Ende" },
-    ],
-  },
-  {
-    id: 8,
-    name: "Crown of the North",
-    brief: "Finale: relight the last light inside the Crown storm, then land.",
-    startStrip: 12,
-    parSeconds: 480,
-    reward: 520,
-    steps: [
-      { kind: "beacon", x: STORMS[2].x, y: STORMS[2].y, label: "Enter the Crown of the North" },
-      { kind: "relight", lighthouse: 6, label: "Relight Verdens Ende Light (Space)" },
-      { kind: "land", strip: 13, label: "Land at Verdens Ende — bring her home" },
-    ],
-  },
+  { id: 1,  name: 'First Rings over Embervik', kind: 'rings',   from: 'home',    to: 'ember',   rings: 5, wind: 4,  windDir: 0.8,  storm: null, reward: 60,  brief: 'Thread 5 gold rings, then land at Embervik.' },
+  { id: 2,  name: 'Relight Lantern Point',     kind: 'flare',   from: 'home',    to: 'lantern', rings: 2, wind: 6,  windDir: 2.2,  storm: 's1', reward: 90,  brief: 'Drop a flare (SPACE) on the dark lighthouse, then land.' },
+  { id: 3,  name: 'Cargo for Sleet Harbour',   kind: 'drop',    from: 'ember',   to: 'sleet',   rings: 0, wind: 7,  windDir: 1.4,  storm: null, reward: 95,  brief: 'Drop 3 supply crates (SPACE) on the harbour pads.' },
+  { id: 4,  name: 'Rescue at Aurora Shelf',    kind: 'pickup',  from: 'lantern', to: 'aurora',  rings: 2, wind: 8,  windDir: -0.6, storm: null, reward: 120, brief: 'Land slow by the stranded crew, pick them up, fly home.' },
+  { id: 5,  name: 'Crosswind at Wolfwater',    kind: 'landing', from: 'sleet',   to: 'wolf',    rings: 3, wind: 15, windDir: 1.65, storm: null, reward: 130, brief: 'A hard crosswind final: crab in, flaps down, land gentle.' },
+  { id: 6,  name: 'Storm Run: Green Maelstrom',kind: 'storm',   from: 'wolf',    to: 'glass',   rings: 6, wind: 12, windDir: 2.8,  storm: 's2', reward: 170, brief: 'Six rings inside the Green Maelstrom. Hull will complain.' },
+  { id: 7,  name: 'Night Mail to Raven Roost', kind: 'mail',    from: 'glass',   to: 'raven',   rings: 0, wind: 9,  windDir: 0.4,  storm: null, reward: 150, brief: 'Deliver mail sacks (SPACE) to 3 mountain pads before fuel fades.' },
+  { id: 8,  name: 'Ice Survey: Glassfjord',    kind: 'photo',   from: 'raven',   to: 'glass',   rings: 0, wind: 6,  windDir: -1.2, storm: null, reward: 160, brief: 'Photograph 4 cracking ice shelves (SPACE, low and level).' },
+  { id: 9,  name: 'Medevac from Tidepool',     kind: 'medevac', from: 'glass',   to: 'tide',    rings: 3, wind: 10, windDir: 2.0,  storm: 's3', reward: 200, brief: 'Pick up the patient at Tidepool, gentle flying, land at Mossback.' },
+  { id: 10, name: 'Beacon Repair: Skerry',     kind: 'repair',  from: 'moss',    to: 'beacon',  rings: 2, wind: 11, windDir: -2.4, storm: 's3', reward: 220, brief: 'Hover-drop 2 repair kits (SPACE) on the Beacon Skerry light.' },
+  { id: 11, name: 'Aurora Chase',              kind: 'chase',   from: 'beacon',  to: 'frost',   rings: 8, wind: 9,  windDir: 0.9,  storm: 's4', reward: 260, brief: 'Chase 8 aurora rings north through the Whiteout Crown.' },
+  { id: 12, name: 'Final Crown Run',           kind: 'crown',   from: 'frost',   to: 'crown',   rings: 6, wind: 14, windDir: 2.6,  storm: 's5', reward: 400, brief: 'Rings, a flare, a drop, then land on Crown Glacier. Last Light awaits.' },
 ];
+export const sortieById = (id) => SORTIES.find((s) => s.id === id) || SORTIES[0];
 
-export function sortieById(id) {
-  return SORTIES[Math.max(0, Math.min(SORTIES.length - 1, id))];
-}
+const midPoint = (a, b, t, sway) => ({
+  x: a.x + (b.x - a.x) * t + Math.sin(t * Math.PI) * sway,
+  y: a.y + (b.y - a.y) * t + Math.cos(t * Math.PI) * sway * 0.4,
+});
 
-// Resolve a step to a world target the HUD can point at.
-export function stepTarget(step, rings) {
-  if (step.kind === "relight") {
-    const lh = LIGHTHOUSES[step.lighthouse];
-    return { x: lh.x, y: lh.y, alt: lh.height + 40 };
+// Build the ordered objective chain for a sortie: rings / action pads, then a landing.
+export function buildObjectives(sortie) {
+  const from = stripById(sortie.from), to = stripById(sortie.to);
+  const objs = [];
+  const sway = (sortie.id % 2 ? 1 : -1) * 900;
+  for (let i = 0; i < sortie.rings; i++) {
+    const p = midPoint(from, to, (i + 1) / (sortie.rings + 1), sway);
+    objs.push({ type: 'ring', label: `Ring ${i + 1}/${sortie.rings}`, x: p.x, y: p.y, alt: to.elev + 300 + (i % 3) * 90, done: false });
   }
-  if (step.kind === "drop" || step.kind === "land") {
-    const s = STRIPS[step.strip];
-    return { x: s.x, y: s.y, alt: s.elevation + 60 };
+  const pads = { drop: 3, mail: 3, photo: 4, repair: 2 }[sortie.kind] || 0;
+  for (let i = 0; i < pads; i++) {
+    const p = midPoint(from, to, 0.55 + i * 0.13, -sway * 0.7);
+    const verb = { drop: 'Drop crate', mail: 'Drop mail', photo: 'Photograph ice', repair: 'Drop repair kit' }[sortie.kind];
+    objs.push({ type: 'action', label: `${verb} ${i + 1}/${pads}`, x: p.x, y: p.y, alt: to.elev + 160, done: false });
   }
-  if (step.kind === "home") {
-    const s = STRIPS[0];
-    return { x: s.x, y: s.y, alt: s.elevation + 60 };
-  }
-  if (step.kind === "beacon") return { x: step.x, y: step.y, alt: 320 };
-  if (step.kind === "rings") {
-    const next = (rings || []).find((r) => !r.passed && !r.missed);
-    if (next) return { x: next.x, y: next.y, alt: next.alt };
-    const last = (rings || [])[rings.length - 1];
-    return last ? { x: last.x, y: last.y, alt: last.alt } : { x: 0, y: 0, alt: 200 };
-  }
-  return { x: 0, y: 0, alt: 200 };
+  if (sortie.kind === 'flare' || sortie.kind === 'crown')
+    objs.push({ type: 'action', label: 'Flare the lighthouse', x: to.x + 520, y: to.y + 380, alt: to.elev + 220, done: false });
+  if (sortie.kind === 'pickup' || sortie.kind === 'medevac')
+    objs.push({ type: 'pickup', label: sortie.kind === 'medevac' ? 'Pick up patient' : 'Pick up crew', x: to.x, y: to.y, alt: to.elev, done: false });
+  if (sortie.kind === 'crown')
+    objs.push({ type: 'action', label: 'Drop the crown beacon', x: to.x - 600, y: to.y - 500, alt: to.elev + 200, done: false });
+  const landAt = sortie.kind === 'pickup' ? from : sortie.kind === 'medevac' ? stripById('moss') : to;
+  objs.push({ type: 'land', label: `Land at ${landAt.name}`, x: landAt.x, y: landAt.y, alt: landAt.elev, strip: landAt.id, done: false });
+  return objs;
 }
 
-export function makeRingsForSortie(sortie) {
-  if (!sortie.ringCount) return [];
-  return buildRingChain(
-    STRIPS[sortie.ringFrom],
-    STRIPS[sortie.ringTo],
-    sortie.ringCount,
-    sortie.id + 3
-  );
-}
-
-// 12 refits. Each is a one-time purchase with salvage; effects stack into
-// the flight model through refitEffects().
-export const REFITS = [
-  { id: "engine", name: "Turbocharged Engine", cost: 180, desc: "+14% top speed, stronger climb." },
-  { id: "prop", name: "Three-Blade Prop", cost: 120, desc: "Snappier throttle, +6% speed." },
-  { id: "skis", name: "Wide Powder Skis", cost: 110, desc: "Forgiving landings, less ski drag." },
-  { id: "tanks", name: "Long-Range Tanks", cost: 140, desc: "Fuel burns 35% slower." },
-  { id: "lamps", name: "Aurora Landing Lamps", cost: 90, desc: "Brighter runway + target glow." },
-  { id: "hull", name: "Reinforced Hull", cost: 160, desc: "Half damage from hard arrivals." },
-  { id: "autopilot", name: "Gyroscopic Autopilot", cost: 220, desc: "Calms turbulence and stall shake." },
-  { id: "flaps", name: "Fowler Flaps", cost: 100, desc: "Bigger flap lift, slower approaches." },
-  { id: "insulation", name: "Cabin Insulation", cost: 70, desc: "Warm pilot: +10% score on every sortie." },
-  { id: "radio", name: "Longwave Radio", cost: 80, desc: "Minimap shows the whole fjord route." },
-  { id: "flares", name: "Flare Rack ×2", cost: 60, desc: "Carry twice the supply flares." },
-  { id: "wing", name: "High-Lift Wing", cost: 200, desc: "Stall speed drops 4 m/s. Floats forever." },
-];
-
-export function refitEffects(owned) {
-  const has = (id) => owned.includes(id);
-  return {
-    speedMul: (has("engine") ? 1.14 : 1) * (has("prop") ? 1.06 : 1),
-    climbMul: has("engine") ? 1.25 : 1,
-    throttleMul: has("prop") ? 1.5 : 1,
-    skiDragMul: has("skis") ? 0.4 : 1,
-    landingTolerance: has("skis") ? 1.45 : 1,
-    fuelMul: has("tanks") ? 0.65 : 1,
-    lampGlow: has("lamps") ? 1.8 : 1,
-    damageMul: has("hull") ? 0.5 : 1,
-    turbulenceMul: has("autopilot") ? 0.35 : 1,
-    flapLift: has("flaps") ? 0.3 : 0.16,
-    scoreMul: has("insulation") ? 1.1 : 1,
-    minimapFull: has("radio"),
-    flareCapacity: has("flares") ? 12 : 6,
-    stallDelta: has("wing") ? -4 : 0,
-  };
-}
-
-// 18 feats. check(stats) runs after notable events; unlocks are permanent.
-export const FEATS = [
-  { id: "first-flight", name: "Wheels Up, Skis Down", desc: "Take off for the first time.", check: (s) => s.takeoffs >= 1 },
-  { id: "first-light", name: "Let There Be Light", desc: "Relight your first lighthouse.", check: (s) => s.lightsLit >= 1 },
-  { id: "all-lights", name: "Keeper of the Chain", desc: "Relight all 7 lighthouses.", check: (s) => s.lightsLit >= 7 },
-  { id: "greased", name: "Greased It", desc: "Score a greased landing.", check: (s) => s.greasedLandings >= 1 },
-  { id: "greased-5", name: "Butter on Snow", desc: "5 greased landings.", check: (s) => s.greasedLandings >= 5 },
-  { id: "rings-5", name: "Ring Runner", desc: "Thread 5 golden rings in one sortie.", check: (s) => s.bestRingsInSortie >= 5 },
-  { id: "rings-all", name: "Perfect Slalom", desc: "Thread every ring of a slalom sortie.", check: (s) => s.perfectSlaloms >= 1 },
-  { id: "storm-1", name: "Storm Chaser", desc: "Fly inside an aurora storm front.", check: (s) => s.stormsEntered >= 1 },
-  { id: "storm-3", name: "Crown Jewels", desc: "Enter all 3 aurora storms.", check: (s) => s.stormsEntered >= 3 },
-  { id: "drop-3", name: "Santa of the Fjord", desc: "Make 3 supply drops.", check: (s) => s.drops >= 3 },
-  { id: "sorties-3", name: "Night Mail Pilot", desc: "Complete 3 sorties.", check: (s) => s.sortiesDone >= 3 },
-  { id: "sorties-9", name: "Northlight Legend", desc: "Complete all 9 sorties.", check: (s) => s.sortiesDone >= 9 },
-  { id: "refits-4", name: "Hangar Rat", desc: "Own 4 refits.", check: (s) => s.refitsOwned >= 4 },
-  { id: "refits-12", name: "Fully Refitted", desc: "Own all 12 refits.", check: (s) => s.refitsOwned >= 12 },
-  { id: "high", name: "Touching the Aurora", desc: "Climb above 900 m.", check: (s) => s.maxAltitude >= 900 },
-  { id: "fast", name: "Polar Express", desc: "Exceed 65 m/s in level flight.", check: (s) => s.maxSpeed >= 65 },
-  { id: "survivor", name: "Walked Away", desc: "Survive a hard landing.", check: (s) => s.hardLandings >= 1 },
-  { id: "rich", name: "Salvage Baron", desc: "Hold 1000 salvage at once.", check: (s) => s.peakSalvage >= 1000 },
-];
-
-export function freshCareer() {
-  return {
-    salvage: 90, // enough for a first small refit after sortie one
-    ownedRefits: [],
-    completedSorties: [],
-    bestScores: {},
-    feats: [],
-    lightsLit: [],
-    stats: {
-      takeoffs: 0, lightsLit: 0, greasedLandings: 0, bestRingsInSortie: 0,
-      perfectSlaloms: 0, stormsEntered: 0, drops: 0, sortiesDone: 0,
-      refitsOwned: 0, maxAltitude: 0, maxSpeed: 0, hardLandings: 0, peakSalvage: 90,
-    },
-  };
-}
-
-const SAVE_KEY = "northlight-rescue-career-v1";
-export function loadCareer() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return freshCareer();
-    const parsed = JSON.parse(raw);
-    const base = freshCareer();
-    return { ...base, ...parsed, stats: { ...base.stats, ...(parsed.stats || {}) } };
-  } catch {
-    return freshCareer();
-  }
-}
-export function saveCareer(career) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(career));
-  } catch {
-    /* private mode: career simply does not persist */
-  }
-}
-
-// Returns names of newly unlocked feats so the HUD can celebrate them.
-export function evaluateFeats(career) {
-  const unlocked = [];
-  for (const feat of FEATS) {
-    if (!career.feats.includes(feat.id) && feat.check(career.stats)) {
-      career.feats.push(feat.id);
-      unlocked.push(feat.name);
-    }
-  }
-  return unlocked;
-}
+export const currentObjective = (state) => state.objectives[state.objIndex] || null;
+export const objectiveDistance = (state) => {
+  const o = currentObjective(state);
+  return o ? dist2d(state.plane.x, state.plane.y, o.x, o.y) : 0;
+};
+export const objectiveBearing = (state) => {
+  const o = currentObjective(state);
+  return o ? bearingTo(state.plane.x, state.plane.y, o.x, o.y) : state.plane.heading;
+};
+export const sortieStorm = (sortie) => STORMS.find((s) => s.id === sortie.storm) || null;

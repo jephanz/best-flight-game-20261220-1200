@@ -1,148 +1,101 @@
-// Deterministic screenshot states (?shot=1..4): dense, readable frames that
-// show the chase view, a crosswind final, the refit hangar, and a storm
-// relight — exactly what a judge sees first.
-import { STRIPS, LIGHTHOUSES, STORMS, fjordCentreX } from "./world.js";
-import { SORTIES, refitEffects } from "./missions.js";
-import { createAircraft } from "./flight.js";
+// shots.js — deterministic screenshot scenes (?shot=1..4): cover, crosswind, hangar, storm flare.
+import { stripById } from './world.js';
+import { sortieById, buildObjectives } from './missions.js';
+import { refitModifiers } from './refits.js';
 
-function airbornePlane(game, x, y, alt, heading, speed, throttle) {
-  const plane = createAircraft(STRIPS[0], game.effects);
-  plane.x = x;
-  plane.y = y;
-  plane.alt = alt;
-  plane.heading = heading;
-  plane.speed = speed;
-  plane.throttle = throttle;
-  plane.airborne = true;
-  plane.skisDown = true;
-  plane.fuel = 78;
-  plane.hull = 96;
-  plane.flares = 5;
-  plane.windX = 6;
-  plane.windY = -2;
-  plane.crosswind = 6;
-  return plane;
+function placeBeforeStrip(state, strip, distance, altAbove, headingOffset = 0) {
+  const p = state.plane;
+  p.x = strip.x - Math.sin(strip.heading) * distance;
+  p.y = strip.y - Math.cos(strip.heading) * distance;
+  p.alt = strip.elev + altAbove;
+  p.heading = strip.heading + headingOffset;
+  p.pitch = 0.03; p.roll = 0.10; p.grounded = false; p.stall = false;
+}
+function ringsTowardStrip(state, strip, distances, doneCount) {
+  state.objectives = distances.map((d, i) => ({
+    type: 'ring', label: `Ring ${i + 1}/${distances.length}`,
+    x: strip.x - Math.sin(strip.heading) * d,
+    y: strip.y - Math.cos(strip.heading) * d,
+    alt: strip.elev + 320, done: i < doneCount,
+  }));
+  state.objectives.push({
+    type: 'land', label: `Land at ${strip.name}`, x: strip.x, y: strip.y,
+    alt: strip.elev, strip: strip.id, done: false,
+  });
+  state.objIndex = doneCount;
+}
+function seedProgress(state) {
+  state.salvage = 640;
+  state.owned = ['engine2', 'tank', 'skis2', 'flaps2', 'gyro', 'lights'];
+  state.mods = refitModifiers(state.owned);
+  state.feats = ['first-ring', 'ring-10', 'first-land', 'land-5', 'butter', 'flare', 'drop-3', 'rescue', 'refit-4'];
+  state.completed = [1, 2];
+  state.stats.sortiesDone = 2;
+  state.stats.rings = 14; state.stats.landings = 6;
+  state.stats.stripsVisited = ['home', 'ember', 'lantern', 'sleet', 'wolf', 'glass'];
 }
 
-export function applyShot(game, shotNumber) {
-  game.time = 14.6; // fixed aurora phase, strobe on, snow mid-fall
-  game.shotMode = shotNumber;
-  game.toasts = [];
-  game.flares = [];
-  game.bursts = [];
-  game.career.salvage = 640;
-  game.career.lightsLit = [0, 1, 3];
-  game.career.completedSorties = [0, 1];
-  game.career.bestScores = { 0: 1840, 1: 1520 };
-  game.career.feats = ["first-flight", "first-light", "greased", "rings-5", "storm-1", "drop-3"];
-  game.career.ownedRefits = ["engine", "skis", "lamps", "flares"];
-  game.effects = refitEffects(game.career.ownedRefits);
-
-  if (shotNumber === 1) {
-    // Cover: golden ring dead ahead, Lysfjord strip + village right,
-    // aurora overhead, full HUD, score already ticking.
-    game.sortie = SORTIES[2];
-    game.stepIndex = 0;
-    game.score = 1250;
-    game.sortieTime = 96;
-    game.ringsPassed = 3;
-    const y = 5280;
-    game.plane = airbornePlane(game, fjordCentreX(y) - 40, y, 296, 0.03, 49, 0.84);
-    game.plane.bank = -0.16;
-    game.plane.pitch = 0.05;
-    game.rings = [0, 1, 2, 3].map((i) => ({
-      id: i + 3,
-      x: fjordCentreX(y) - 30 + i * 150,
-      y: y + 400 + i * 900,
-      alt: 300 + i * 36,
-      radius: 38,
-      passed: false,
-      missed: false,
-    }));
-    game.target = { x: game.rings[0].x, y: game.rings[0].y, alt: game.rings[0].alt };
-    game.toasts = [{ text: "★ RING 4 DEAD AHEAD — THREAD IT! +150", life: 3, colour: "#ffd34d" }];
-    game.state = "flying";
-  } else if (shotNumber === 2) {
-    // Crosswind final into Stormoya: low, slow, flaps down, crabbing into
-    // an 11 m/s crosswind with the amber strip lights filling the frame.
-    game.sortie = SORTIES[3];
-    game.stepIndex = 1;
-    game.score = 860;
-    game.sortieTime = 188;
-    game.ringsPassed = 0;
-    game.rings = [];
-    const strip = STRIPS[6];
-    const back = 430;
-    game.plane = airbornePlane(
-      game,
-      strip.x - Math.sin(strip.heading) * back - 18,
-      strip.y - Math.cos(strip.heading) * back,
-      strip.elevation + 42,
-      strip.heading + 0.09, // crab angle into the wind
-      31,
-      0.38
-    );
-    game.plane.bank = 0.13;
-    game.plane.pitch = 0.03;
-    game.plane.flaps = true;
-    game.plane.verticalSpeed = -2.4;
-    game.plane.windX = -11;
-    game.plane.windY = 3;
-    game.plane.crosswind = -11;
-    game.plane.fuel = 54;
-    game.target = { x: strip.x, y: strip.y, alt: strip.elevation + 40 };
-    game.toasts = [{ text: "CROSSWIND 11 m/s — CRAB INTO IT, FLARE LATE", life: 3, colour: "#ffcf7a" }];
-    game.state = "flying";
-  } else if (shotNumber === 3) {
-    // Hangar: 9 sorties, 12 refits, 18 feats over a dimmed fjord vista.
-    game.sortie = SORTIES[4];
-    game.stepIndex = 0;
-    game.score = 0;
-    game.sortieTime = 0;
-    game.ringsPassed = 0;
-    game.rings = [];
-    const y = 12400;
-    game.plane = airbornePlane(game, fjordCentreX(y), y, 340, 0.03, 46, 0.7);
-    game.target = { x: STRIPS[7].x, y: STRIPS[7].y, alt: 120 };
-    game.hangarCursor = 4;
-    game.state = "hangar";
-  } else if (shotNumber === 4) {
-    // Aurora storm relight: inside the Crown of the North, flare falling
-    // toward the dark Verdens Ende Light, banked hard in turbulence.
-    game.sortie = SORTIES[8];
-    game.stepIndex = 1;
-    game.score = 2140;
-    game.sortieTime = 264;
-    game.ringsPassed = 0;
-    game.rings = [];
-    const lh = LIGHTHOUSES[6];
-    game.plane = airbornePlane(game, lh.x - 390, lh.y - 450, 188, 0.3, 45, 0.88);
-    game.plane.bank = 0.38;
-    game.plane.pitch = 0.02;
-    game.plane.turbulence = 0.72;
-    game.plane.windX = 15;
-    game.plane.windY = 6;
-    game.plane.crosswind = 14;
-    game.plane.fuel = 41;
-    game.plane.hull = 82;
-    game.plane.flares = 3;
-    game.target = { x: lh.x, y: lh.y, alt: lh.height + 40 };
-    game.flares = [
-      { x: lh.x - 250, y: lh.y - 290, alt: 124, vx: 14, vy: 34, vz: -9 },
+export function applyShot(state, shot) {
+  state.shot = shot;
+  state.banner = null;
+  state.flareGlow = 0;
+  state.stormName = null;
+  seedProgress(state);
+  if (shot === 1) { // Cover: gold ring + lit Embervik runway under a full aurora.
+    state.sortie = sortieById(1);
+    const ember = stripById('ember');
+    placeBeforeStrip(state, ember, 1680, 305);
+    ringsTowardStrip(state, ember, [1420, 1160, 820, 500, 260], 2);
+    Object.assign(state.plane, { speed: 174, throttle: 0.68, fuel: 86, hull: 100, vs: 1.8, flaps: false });
+    state.t = 12.4; state.auroraBoost = true; state.lighthouseLit = true;
+    state.windNow = { speed: 4, dir: 0.8, wx: 2.9, wy: 2.8 };
+    state.message = 'Thread the gold ring — Embervik strip lit beyond';
+  } else if (shot === 2) { // Crosswind final at Wolfwater, flaps down, crabbing in.
+    state.sortie = sortieById(5);
+    const wolf = stripById('wolf');
+    placeBeforeStrip(state, wolf, 1250, 80, 0.17);
+    state.objectives = buildObjectives(state.sortie);
+    state.objectives.forEach((o, i) => { o.done = i < state.objectives.length - 1; });
+    state.objIndex = state.objectives.length - 1;
+    Object.assign(state.plane, { speed: 121, throttle: 0.44, fuel: 58, hull: 92, vs: -2.4, flaps: true, roll: -0.14, pitch: -0.04 });
+    state.t = 7.8; state.auroraBoost = false; state.lighthouseLit = true;
+    state.windNow = { speed: 15, dir: 1.65, wx: 14.9, wy: -1.2 };
+    state.message = 'Final: crab into the wind, flaps down, aim for the threshold';
+  } else if (shot === 3) { // Hangar: all 12 sorties, refit / feat / strip tabs, salvage bank.
+    state.sortie = sortieById(3);
+    const ember = stripById('ember');
+    placeBeforeStrip(state, ember, 2150, 330);
+    ringsTowardStrip(state, ember, [1750, 1400, 950, 600, 320], 2);
+    Object.assign(state.plane, { speed: 168, throttle: 0.66, fuel: 74, hull: 96, vs: 0.6 });
+    state.t = 10.2; state.auroraBoost = true; state.lighthouseLit = true;
+    state.windNow = { speed: 7, dir: 1.4, wx: 6.9, wy: 1.2 };
+    state.mode = 'hangar'; state.hangarTab = 0; state.hangarSel = 2;
+    state.message = null;
+  } else if (shot === 4) { // Storm flare: relighting Lantern Point inside the Violet Squall.
+    state.sortie = sortieById(2);
+    const lantern = stripById('lantern');
+    const lh = { x: lantern.x + 520, y: lantern.y + 380 };
+    const heading = 0.72, p = state.plane;
+    p.x = lh.x - Math.sin(heading) * 1180 - Math.cos(heading) * 310;
+    p.y = lh.y - Math.cos(heading) * 1180 + Math.sin(heading) * 310;
+    p.alt = lantern.elev + 285; p.heading = heading;
+    p.pitch = 0.05; p.roll = -0.16; p.grounded = false; p.stall = false;
+    state.objectives = [
+      { type: 'ring', label: 'Ring 1/2', x: p.x, y: p.y, alt: p.alt, done: true },
+      { type: 'ring', label: 'Ring 2/2', x: p.x, y: p.y, alt: p.alt, done: true },
+      { type: 'action', label: 'Flare the lighthouse', x: lh.x, y: lh.y, alt: lantern.elev + 95, done: false },
+      { type: 'land', label: `Land at ${lantern.name}`, x: lantern.x, y: lantern.y, alt: lantern.elev, strip: lantern.id, done: false },
     ];
-    game.bursts = [{ x: lh.x - 420, y: lh.y - 470, age: 0.35, life: 1.6 }];
-    game.toasts = [{ text: "🔥 FLARE AWAY — RELIGHT VERDENS ENDE LIGHT!", life: 3, colour: "#ffd34d" }];
-    game.state = "flying";
-    // Sanity: this spot really is inside the Crown storm front.
-    const storm = STORMS[2];
-    game.plane.x = Math.min(game.plane.x, storm.x + storm.radius * 0.4);
+    state.objIndex = 2;
+    Object.assign(p, { speed: 159, throttle: 0.72, fuel: 67, hull: 84, vs: 2.6, flaps: false });
+    state.t = 15.6; state.auroraBoost = true; state.lighthouseLit = true;
+    state.flareGlow = 0.55; state.stormName = 'Violet Squall';
+    state.windNow = { speed: 13, dir: 2.2, wx: 10.5, wy: -7.7 };
+    state.message = 'Flare away — Lantern Point relit inside the Violet Squall!';
   }
-  return game;
+  return state;
 }
-
-export const SHOT_DESCRIPTIONS = [
-  "Cover chase view: golden ring, Lysfjord strip, village lights, aurora, full HUD",
-  "Crosswind final approach into Stormoya, flaps down, strip lights ahead",
-  "Northlight Hangar: 9 sorties, 12 refits, 18 feats",
-  "Aurora storm relight: flare falling toward the dark Verdens Ende Light",
-];
+export const shotFromUrl = () => {
+  const n = Number(new URLSearchParams(window.location.search).get('shot'));
+  return n >= 1 && n <= 4 ? n : 0;
+};

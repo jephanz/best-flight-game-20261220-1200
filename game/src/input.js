@@ -1,103 +1,58 @@
-// Keyboard + mouse input. One shared state object the flight model reads.
-export function createInput(canvas, callbacks) {
+// input.js — keyboard + mouse flight controls and one-shot action keys.
+export function createInput(canvas, onAction) {
   const keys = new Set();
-  const input = {
-    throttleDelta: 0,
-    pitchCmd: 0,
-    rollCmd: 0,
-    mouseSteer: false,
-    mouseX: 0, // -1..1 from screen centre
-    mouseY: 0,
-    anyKeyPressed: false,
+  const input = { pitch: 0, roll: 0, yaw: 0, throttle: 0, mouseSteer: null };
+  const down = (e) => {
+    const k = e.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (!keys.has(k)) {
+      if (k === ' ') onAction('action');
+      if (k === 'f') onAction('flaps');
+      if (k === 'g') onAction('skis');
+      if (k === 'h' || k === 'tab') { e.preventDefault(); onAction('hangar'); }
+      if (k === 'm') onAction('sound');
+      if (k === 'p') onAction('pause');
+      if (k === 'r') onAction('restart');
+      if (k === 'enter') onAction('confirm');
+      if (k === 'escape') onAction('escape');
+      if (['1', '2', '3', '4'].includes(k)) onAction('digit', k);
+      if (k.startsWith('arrow')) onAction(k);
+    }
+    keys.add(k);
   };
+  const up = (e) => keys.delete(e.key.toLowerCase());
+  window.addEventListener('keydown', down);
+  window.addEventListener('keyup', up);
 
-  function onKeyDown(event) {
-    const code = event.code;
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
-      event.preventDefault();
-    }
-    if (event.repeat) return;
-    keys.add(code);
-    input.anyKeyPressed = true;
-    callbacks.onAnyInput();
-    if (code === "Space") callbacks.onFlare();
-    if (code === "KeyF") callbacks.onFlaps();
-    if (code === "KeyG") callbacks.onSkis();
-    if (code === "KeyH") callbacks.onHangar();
-    if (code === "KeyP") callbacks.onPause();
-    if (code === "KeyR") callbacks.onRestart();
-    if (code === "KeyM") callbacks.onMute();
-    if (code === "Enter") callbacks.onConfirm();
-    if (code === "Escape") callbacks.onEscape();
-    const digit = code.match(/^Digit([1-9])$/);
-    if (digit) callbacks.onDigit(Number(digit[1]));
-  }
-  function onKeyUp(event) {
-    keys.delete(event.code);
-  }
-  function onMouseDown(event) {
-    input.mouseSteer = true;
-    input.anyKeyPressed = true;
-    callbacks.onAnyInput();
-    updateMouse(event);
-  }
-  function onMouseUp() {
-    input.mouseSteer = false;
-  }
-  function onMouseMove(event) {
-    if (input.mouseSteer) updateMouse(event);
-  }
-  function updateMouse(event) {
-    const rect = canvas.getBoundingClientRect();
-    input.mouseX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    input.mouseY = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-  }
-  function onTouchStart(event) {
-    input.anyKeyPressed = true;
-    callbacks.onAnyInput();
-    if (event.touches.length === 1) {
-      input.mouseSteer = true;
-      updateMouse(event.touches[0]);
-    } else if (event.touches.length >= 2) {
-      callbacks.onFlare();
-    }
-  }
-  function onTouchMove(event) {
-    if (event.touches.length === 1) updateMouse(event.touches[0]);
-  }
-  function onTouchEnd() {
-    input.mouseSteer = false;
-  }
+  // Mouse: hold and drag to steer (offset from press point = stick), wheel = throttle.
+  let press = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    press = { x: e.clientX, y: e.clientY };
+    onAction('click', e);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (press) input.mouseSteer = { dx: (e.clientX - press.x) / 160, dy: (e.clientY - press.y) / 160 };
+  });
+  window.addEventListener('pointerup', () => { press = null; input.mouseSteer = null; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    onAction('wheel', e.deltaY < 0 ? 0.06 : -0.06);
+  }, { passive: false });
 
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
-  canvas.addEventListener("mousedown", onMouseDown);
-  window.addEventListener("mouseup", onMouseUp);
-  window.addEventListener("mousemove", onMouseMove);
-  canvas.addEventListener("touchstart", onTouchStart, { passive: true });
-  canvas.addEventListener("touchmove", onTouchMove, { passive: true });
-  canvas.addEventListener("touchend", onTouchEnd);
-
-  // Fold raw keys into the -1..1 commands the flight model consumes.
-  input.poll = function poll() {
-    let throttle = 0;
-    if (keys.has("KeyW") || keys.has("ShiftLeft") || keys.has("ShiftRight")) throttle += 1;
-    if (keys.has("KeyS") || keys.has("ControlLeft") || keys.has("ControlRight")) throttle -= 1;
-    let pitch = 0;
-    if (keys.has("ArrowDown")) pitch += 1; // pull stick back = nose up
-    if (keys.has("ArrowUp")) pitch -= 1;
-    let roll = 0;
-    if (keys.has("ArrowRight") || keys.has("KeyD")) roll += 1;
-    if (keys.has("ArrowLeft") || keys.has("KeyA")) roll -= 1;
+  // Fold held keys + mouse drag into one control vector each frame.
+  input.read = () => {
+    const has = (...ks) => ks.some((k) => keys.has(k));
+    input.pitch = (has('arrowup', 'w') ? 1 : 0) - (has('arrowdown', 's') ? 1 : 0);
+    input.roll = (has('arrowright', 'd') ? 1 : 0) - (has('arrowleft', 'a') ? 1 : 0);
+    input.yaw = (has('e') ? 1 : 0) - (has('q') ? 1 : 0);
+    input.throttle = (has('shift') ? 1 : 0) - (has('control', 'c') ? 1 : 0);
     if (input.mouseSteer) {
-      roll += input.mouseX * 1.15;
-      pitch += -input.mouseY * 1.05;
-      if (input.mouseY < -0.55) throttle += 0.6; // push mouse up = more power
+      input.roll += Math.max(-1, Math.min(1, input.mouseSteer.dx));
+      input.pitch += Math.max(-1, Math.min(1, -input.mouseSteer.dy));
     }
-    input.throttleDelta = Math.max(-1, Math.min(1, throttle));
-    input.pitchCmd = Math.max(-1, Math.min(1, pitch));
-    input.rollCmd = Math.max(-1, Math.min(1, roll));
     return input;
   };
+  input.brakeHeld = () => keys.has('b');
+  input.keyHeld = (k) => keys.has(k);
   return input;
 }
